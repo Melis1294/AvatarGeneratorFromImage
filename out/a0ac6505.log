@@ -1,0 +1,49 @@
+C:\Users\klajd\Downloads\files\blender_avatar.py:20: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+INFO Draco is available, use library at C:\Program Files\Blender Foundation\Blender 5.2\5.2\scripts\addons_core\io_scene_gltf2\bf_intern_draco_bridge.dll
+INFO MeshOptimizer is available, use library at C:\Program Files\Blender Foundation\Blender 5.2\5.2\scripts\addons_core\io_scene_gltf2\bf_intern_meshopt_bridge.dll
+22:02:32 | INFO: Starting glTF 2.0 export
+22:02:32 | INFO: Extracting primitive: Sphere
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Cylinder.001
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.001
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Cylinder.002
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Cylinder
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.010
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Cylinder.005
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.011
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Cylinder.006
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.004
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.006
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.003
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.005
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.009
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.008
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Cylinder.004
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.007
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Sphere.002
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Extracting primitive: Cylinder.003
+22:02:32 | INFO: Primitives created: 1
+22:02:32 | INFO: Finished glTF 2.0 export in 0.445054292678833 s
+
+EXPORTED C:\Users\klajd\Downloads\files\out\a0ac6505.glb
+Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)
+
+Blender quit

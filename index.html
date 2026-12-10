@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Realistic Avatar from Photo</title>
+<style>
+  :root { --bg:#12141a; --panel:#1b1e27; --fg:#e8eaf0; --mut:#8a90a2; --acc:#6c8cff; --line:#2a2f3d; --btn:#252a38; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px system-ui,-apple-system,sans-serif; }
+  body { display:flex; flex-direction:row; overflow:hidden; }
+  aside {
+    width:350px; flex-shrink:0; padding:18px; background:var(--panel);
+    display:flex; flex-direction:column; gap:10px; overflow-y:auto; border-right:1px solid var(--line);
+  }
+  .card-header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  h1 { font-size:18px; margin:0; }
+  .card-actions { display:none; gap:6px; }
+  .icon-btn {
+    background:var(--btn); color:var(--fg); border:1px solid #353c4f; border-radius:7px;
+    padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer; min-height:30px;
+  }
+  #preview { width:100%; max-height:160px; object-fit:cover; border-radius:10px; background:#0d0f14; }
+  label { display:flex; gap:8px; align-items:center; color:var(--mut); font-size:13px; }
+  button.primary, .dl {
+    padding:11px 12px; border:0; border-radius:8px; background:var(--acc); color:#fff;
+    font-weight:600; cursor:pointer; text-align:center; text-decoration:none; min-height:40px;
+  }
+  button:disabled { opacity:.5; cursor:wait; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .grid label { justify-content:space-between; gap:6px; }
+  input[type=color] { width:38px; height:24px; border:0; padding:0; background:none; cursor:pointer; }
+  input[type=range] { width:86px; accent-color:var(--acc); }
+  select {
+    background:#0d0f14; color:var(--fg); border:1px solid #33394a;
+    border-radius:6px; padding:4px 6px; max-width:118px; font-size:13px;
+  }
+  #status { color:var(--mut); white-space:pre-wrap; font-size:12px; max-height:130px; overflow:auto; }
+  main { flex:1; position:relative; min-width:0; min-height:240px; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+
+  .mobile-cam-bar { display:none; }
+  .empty-state {
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:8px; padding:24px; text-align:center; pointer-events:none;
+    z-index:2; transition:opacity 0.2s ease;
+  }
+  .empty-state.hidden { opacity:0; }
+  .empty-state-title { font-size:16px; font-weight:600; color:var(--fg); }
+  .empty-state-sub { font-size:13px; color:var(--mut); max-width:280px; line-height:1.45; }
+
+  .loading-overlay {
+    position:absolute; inset:0; display:none; flex-direction:column; align-items:center;
+    justify-content:center; gap:12px; background:rgba(18, 20, 26, 0.72);
+    backdrop-filter:blur(4px); z-index:5; pointer-events:auto;
+  }
+  .loading-overlay.active { display:flex; }
+  .spinner {
+    width:38px; height:38px; border:3.5px solid rgba(255,255,255,0.16);
+    border-top-color:var(--acc); border-radius:50%; animation:spin 0.8s linear infinite;
+  }
+  .loading-label { font-size:13px; font-weight:600; color:var(--fg); letter-spacing:0.2px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  @media (max-width: 780px) {
+    body { flex-direction:column; overflow:auto; height:auto; min-height:100dvh; }
+    main {
+      width:100%; height:44dvh; min-height:230px; flex:none; order:-1;
+      border-bottom:1px solid var(--line); transition:height 0.2s ease, min-height 0.2s ease;
+    }
+    body.card-collapsed main { height:calc(100dvh - 64px); min-height:320px; }
+    body.card-maximized main { height:24dvh; min-height:160px; }
+
+    .mobile-cam-bar {
+      display:flex; flex-direction:column; gap:6px; position:absolute; left:10px; right:10px; bottom:10px;
+      background:rgba(18, 20, 26, 0.84); backdrop-filter:blur(8px);
+      border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:8px 10px; z-index:4;
+    }
+    .cam-row { display:flex; align-items:center; gap:8px; }
+    .cam-row span { font-size:11px; color:var(--mut); min-width:52px; }
+    .cam-row input[type=range] { flex:1; width:auto; height:22px; }
+    .cam-val { font-size:11px; color:var(--fg); min-width:36px; text-align:right; }
+
+    .card-actions { display:flex; }
+    aside {
+      width:100%; height:auto; max-height:none; overflow:visible; border-right:0;
+      padding:12px 14px 20px; gap:12px; transition:all 0.2s ease;
+    }
+    aside.collapsed .card-body { display:none; }
+    body.card-maximized aside { min-height:76dvh; }
+
+    #preview { max-height:130px; }
+    .grid { grid-template-columns:1fr; gap:9px; }
+    .grid label { padding:2px 0; }
+    select { max-width:55%; padding:6px 8px; }
+    input[type=range] { width:48%; height:24px; }
+    input[type=color] { width:44px; height:28px; }
+    #status { max-height:180px; }
+  }
+</style>
+</head>
+<body>
+<aside id="card">
+  <div class="card-header">
+    <h1>Avatar from Photo</h1>
+    <div class="card-actions">
+      <button type="button" class="icon-btn" id="btnCollapse" title="Collapse card">Collapse</button>
+      <button type="button" class="icon-btn" id="btnMaximize" title="Maximize card">Maximize</button>
+    </div>
+  </div>
+  <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+    <input type="file" id="file" accept="image/*">
+    <img id="preview" alt="">
+    <label><input type="checkbox" id="usePhoto"> Blend photo onto face (instead of painted face)</label>
+    <label><input type="checkbox" id="useLlm"> Use LLM to read facial &amp; body traits</label>
+    <div class="grid">
+      <label>Skin <input type="color" id="skin" value="#d9a384"></label>
+      <label>Hair <input type="color" id="hair" value="#4a3626"></label>
+      <label>Shirt <input type="color" id="shirt" value="#3355aa"></label>
+      <label>Pants <input type="color" id="pants" value="#2b3445"></label>
+      <label>Eyes <input type="color" id="eyes" value="#3b2a20"></label>
+      <label>Shoes <input type="color" id="shoes" value="#e9e7e2"></label>
+      <label>Glasses <select id="glasses"><option>none</option><option>clear</option><option>sun</option></select></label>
+      <label>Beard <input type="checkbox" id="beard"></label>
+      <label>Hair style <select id="hairStyle"><option>short</option><option>long</option><option>bald</option></select></label>
+      <label>Hair tex <select id="hairTexture"><option>straight</option><option>wavy</option><option>curly</option><option>coily</option></select></label>
+      <label>Face shape <select id="faceShape"><option>oval</option><option>round</option><option>square</option><option>heart</option></select></label>
+      <label>Beard style <select id="beardStyle"><option>none</option><option>stubble</option><option>full</option><option>goatee</option><option>moustache</option></select></label>
+      <label>Outfit <select id="clothingStyle"><option>casual</option><option>formal</option><option>sporty</option></select></label>
+      <label>Expression <select id="expression"><option>neutral</option><option>subtle_smile</option></select></label>
+      <label>Head scale <input type="range" id="headScale" min="0.9" max="1.12" step="0.01" value="1.0"></label>
+      <label>Jaw <input type="range" id="jawStrength" min="0.8" max="1.25" step="0.01" value="1.0"></label>
+      <label>Nose <input type="range" id="noseSize" min="0.8" max="1.25" step="0.01" value="1.0"></label>
+      <label>Build <input type="range" id="build" min="0.85" max="1.2" step="0.01" value="1.0"></label>
+    </div>
+    <button type="button" class="primary" id="go" disabled>Generate avatar</button>
+    <a id="dl" class="dl" style="display:none" download="avatar.glb">Download GLB</a>
+    <div id="status"></div>
+  </div>
+</aside>
+<main>
+  <canvas id="c"></canvas>
+  <div class="empty-state" id="emptyState">
+    <div class="empty-state-title">No avatar yet</div>
+    <div class="empty-state-sub">Upload a photo and click <strong>Generate avatar</strong> to make your 3D avatar.</div>
+  </div>
+  <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="loading-label">Generating avatar…</div>
+  </div>
+  <div class="mobile-cam-bar" id="mobileCamBar">
+    <div class="cam-row">
+      <span>Rotate</span>
+      <input type="range" id="rotSlider" min="-180" max="180" step="1" value="0">
+      <span class="cam-val" id="rotVal">0°</span>
+    </div>
+    <div class="cam-row">
+      <span>Zoom</span>
+      <input type="range" id="zoomSlider" min="1.3" max="6.5" step="0.05" value="3.6">
+      <span class="cam-val" id="zoomVal">3.6</span>
+    </div>
+  </div>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x12141a);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
+camera.position.set(0, 1.35, 3.6);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 1.05, 0);
+controls.enablePan = true;
+
+// 2-finger pan in mobile mode (<= 780px)
+const mobileMq = window.matchMedia('(max-width: 780px)');
+let twoFingerPanning = false;
+let prevMid = { x: 0, y: 0 };
+
+function getTouchMidpoint(touches) {
+  return {
+    x: (touches[0].clientX + touches[1].clientX) * 0.5,
+    y: (touches[0].clientY + touches[1].clientY) * 0.5,
+  };
+}
+
+function panCameraByPixels(dx, dy) {
+  const rect = canvas.getBoundingClientRect();
+  const h = Math.max(1, rect.height);
+  const dist = camera.position.distanceTo(controls.target);
+  const fovRad = THREE.MathUtils.degToRad(camera.fov);
+  const worldPerPixel = (2 * dist * Math.tan(fovRad * 0.5)) / h;
+
+  const forward = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
+  const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+  const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+
+  const panOffset = new THREE.Vector3()
+    .addScaledVector(right, -dx * worldPerPixel)
+    .addScaledVector(up, dy * worldPerPixel);
+
+  camera.position.add(panOffset);
+  controls.target.add(panOffset);
+  controls.update();
+}
+
+canvas.addEventListener('touchstart', (e) => {
+  if (!mobileMq.matches) return;
+  if (e.touches.length >= 2) {
+    twoFingerPanning = true;
+    prevMid = getTouchMidpoint(e.touches);
+    controls.enableRotate = false;
+    controls.enableZoom = false;
+  } else {
+    twoFingerPanning = false;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+  if (!mobileMq.matches || !twoFingerPanning || e.touches.length < 2) return;
+  e.preventDefault();
+  const mid = getTouchMidpoint(e.touches);
+  const dx = mid.x - prevMid.x;
+  const dy = mid.y - prevMid.y;
+  prevMid = mid;
+  panCameraByPixels(dx, dy);
+}, { passive: false });
+
+function endTwoFingerPan(e) {
+  if (!mobileMq.matches) return;
+  if (e.touches.length < 2) {
+    twoFingerPanning = false;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+  }
+}
+
+canvas.addEventListener('touchend', endTwoFingerPan, { passive: true });
+canvas.addEventListener('touchcancel', endTwoFingerPan, { passive: true });
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3d4a, 1.3));
+const keyLight = new THREE.DirectionalLight(0xfff6eb, 2.1);
+keyLight.position.set(2.2, 4.0, 3.0);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0xaec8ff, 0.9);
+rimLight.position.set(-2.5, 2.5, -2.2);
+scene.add(rimLight);
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.3, 48), new THREE.MeshStandardMaterial({ color: 0x232733, roughness: 0.85 }));
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+let mixer, model;
+const clock = new THREE.Clock();
+
+// Mobile rotate & zoom sliders synced with OrbitControls
+const rotSlider = $('rotSlider');
+const zoomSlider = $('zoomSlider');
+const rotVal = $('rotVal');
+const zoomVal = $('zoomVal');
+
+function applyMobileCameraFromSliders() {
+  const yaw = THREE.MathUtils.degToRad(parseFloat(rotSlider.value) || 0);
+  const dist = parseFloat(zoomSlider.value) || 3.6;
+  const offset = camera.position.clone().sub(controls.target);
+  const currentRadius = Math.max(0.5, Math.hypot(offset.x, offset.z));
+  const heightRatio = offset.y / currentRadius;
+  camera.position.set(
+    controls.target.x + Math.sin(yaw) * dist,
+    controls.target.y + dist * heightRatio,
+    controls.target.z + Math.cos(yaw) * dist
+  );
+  rotVal.textContent = `${Math.round(parseFloat(rotSlider.value) || 0)}°`;
+  zoomVal.textContent = dist.toFixed(1);
+  controls.update();
+}
+
+rotSlider.addEventListener('input', applyMobileCameraFromSliders);
+zoomSlider.addEventListener('input', applyMobileCameraFromSliders);
+
+controls.addEventListener('change', () => {
+  const offset = camera.position.clone().sub(controls.target);
+  const dist = offset.length();
+  const yawDeg = Math.round(THREE.MathUtils.radToDeg(Math.atan2(offset.x, offset.z)));
+  rotSlider.value = String(yawDeg);
+  zoomSlider.value = String(Math.min(6.5, Math.max(1.3, dist)).toFixed(2));
+  rotVal.textContent = `${yawDeg}°`;
+  zoomVal.textContent = Math.min(6.5, Math.max(1.3, dist)).toFixed(1);
+});
+
+// Mobile card collapse / maximize controls
+const card = $('card');
+const btnCollapse = $('btnCollapse');
+const btnMaximize = $('btnMaximize');
+
+function setCardMode(mode) {
+  card.classList.remove('collapsed');
+  document.body.classList.remove('card-collapsed', 'card-maximized');
+  btnCollapse.textContent = 'Collapse';
+  btnMaximize.textContent = 'Maximize';
+
+  if (mode === 'collapsed') {
+    card.classList.add('collapsed');
+    document.body.classList.add('card-collapsed');
+    btnCollapse.textContent = 'Expand';
+  } else if (mode === 'maximized') {
+    document.body.classList.add('card-maximized');
+    btnMaximize.textContent = 'Restore';
+  }
+  setTimeout(resize, 220);
+}
+
+btnCollapse.addEventListener('click', () => {
+  setCardMode(card.classList.contains('collapsed') ? 'normal' : 'collapsed');
+});
+
+btnMaximize.addEventListener('click', () => {
+  setCardMode(document.body.classList.contains('card-maximized') ? 'normal' : 'maximized');
+});
+
+function resize() {
+  const { clientWidth: w, clientHeight: h } = canvas.parentElement;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+renderer.setAnimationLoop(() => {
+  mixer?.update(clock.getDelta());
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+const loadingOverlay = $('loadingOverlay');
+const emptyState = $('emptyState');
+
+function setLoading(isLoading, text = 'Generating avatar…') {
+  loadingOverlay.querySelector('.loading-label').textContent = text;
+  loadingOverlay.classList.toggle('active', isLoading);
+}
+
+function loadAvatar(url) {
+  new GLTFLoader().load(url, gltf => {
+    if (model) scene.remove(model);
+    model = gltf.scene;
+    scene.add(model);
+    emptyState.classList.add('hidden');
+    mixer = new THREE.AnimationMixer(model);
+    gltf.animations.forEach(c => mixer.clipAction(c).play());
+    $('status').textContent += `\nLoaded. ${gltf.animations.length} animation clip(s).`;
+  }, undefined, e => {
+    $('status').textContent = 'GLB load error: ' + e.message;
+    if (!model) emptyState.classList.remove('hidden');
+  });
+}
+
+fetch('/api/health').then(r => r.json())
+  .then(j => {
+    $('status').textContent = 'Server OK. Blender: ' + j.blender +
+      '\nLLM: ' + (j.llm ? 'API key found' : 'no ANTHROPIC_API_KEY (basic estimate only)');
+  })
+  .catch(() => {
+    $('status').textContent = 'Flask server not reachable.\nRun "python server.py" and open http://127.0.0.1:5057.';
+  });
+
+const readFile = f => new Promise((res, rej) => {
+  const fr = new FileReader();
+  fr.onload = () => res(fr.result);
+  fr.onerror = rej;
+  fr.readAsDataURL(f);
+});
+
+function collectParams() {
+  return {
+    skin: $('skin').value,
+    hair: $('hair').value,
+    shirt: $('shirt').value,
+    pants: $('pants').value,
+    eyes: $('eyes').value,
+    shoes: $('shoes').value,
+    hair_style: $('hairStyle').value,
+    hair_texture: $('hairTexture').value,
+    face_shape: $('faceShape').value,
+    glasses: $('glasses').value,
+    beard: $('beard').checked,
+    beard_style: $('beardStyle').value,
+    clothing_style: $('clothingStyle').value,
+    expression: $('expression').value,
+    head_scale: parseFloat($('headScale').value),
+    jaw_strength: parseFloat($('jawStrength').value),
+    nose_size: parseFloat($('noseSize').value),
+    build: parseFloat($('build').value),
+  };
+}
+
+function applyToUi(p) {
+  for (const k of ['skin', 'hair', 'shirt', 'pants', 'eyes', 'shoes']) {
+    if (p[k]) $(k).value = p[k];
+  }
+  if (p.hair_style) $('hairStyle').value = p.hair_style;
+  if (p.hair_texture) $('hairTexture').value = p.hair_texture;
+  if (p.face_shape) $('faceShape').value = p.face_shape;
+  if (p.glasses) $('glasses').value = p.glasses;
+  $('beard').checked = !!p.beard;
+  if (p.beard_style) $('beardStyle').value = p.beard_style;
+  if (p.clothing_style) $('clothingStyle').value = p.clothing_style;
+  if (p.expression) $('expression').value = p.expression;
+  if (typeof p.head_scale === 'number') $('headScale').value = p.head_scale;
+  if (typeof p.jaw_strength === 'number') $('jawStrength').value = p.jaw_strength;
+  if (typeof p.nose_size === 'number') $('noseSize').value = p.nose_size;
+  if (typeof p.build === 'number') $('build').value = p.build;
+}
+
+async function analyze() {
+  const f = $('file').files[0];
+  if (!f) return;
+  $('status').textContent = 'Analyzing photo…';
+  try {
+    const r = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: await readFile(f), use_llm: $('useLlm').checked })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    applyToUi(j.params);
+    $('status').textContent = j.note + ' Fine-tune traits if needed, then Generate.';
+  } catch (err) {
+    $('status').textContent = 'Analyze failed: ' + err.message;
+  }
+}
+
+$('useLlm').onchange = analyze;
+$('file').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $('preview').src = URL.createObjectURL(f);
+  $('go').disabled = false;
+  analyze();
+};
+
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  $('status').textContent = 'Generating avatar…';
+  setLoading(true, 'Generating avatar…');
+  try {
+    const image = await readFile($('file').files[0]);
+    const r = await fetch('/api/avatar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image,
+        use_photo: $('usePhoto').checked,
+        params: collectParams()
+      })
+    });
+    const txt = await r.text();
+    let j;
+    try { j = JSON.parse(txt); }
+    catch { throw new Error('Server did not return JSON (HTTP ' + r.status + ').\n' + txt.slice(0, 300)); }
+    if (!r.ok) throw new Error(j.error + (j.log ? '\n' + j.log : ''));
+    $('status').textContent = 'Params: ' + JSON.stringify(j.params, null, 1);
+    $('dl').href = j.glb;
+    $('dl').style.display = 'block';
+    loadAvatar(j.glb);
+  } catch (err) {
+    $('status').textContent = String(err.message || err);
+  } finally {
+    setLoading(false);
+    $('go').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
